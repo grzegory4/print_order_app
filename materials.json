@@ -1,0 +1,73 @@
+{
+  "pla": {
+    "name": "PLA",
+    "density": 1.24,
+    "pricePerKg": 80,
+    "machineHourRate": 12,
+    "description": "Sztywny, estetyczny, do zastosowań wewnętrznych.",
+    "colors": [
+      { "id": "black", "name": "Czarny Mat", "hex": "#1e1e1e", "available": true },
+      { "id": "white", "name": "Biały", "hex": "#f5f5f5", "available": true },
+      { "id": "gray", "name": "Szary", "hex": "#8c8c8c", "available": true },
+      { "id": "red", "name": "Czerwony", "hex": "#c62828", "available": true },
+      { "id": "blue", "name": "Niebieski", "hex": "#1565c0", "available": true },
+      { "id": "olive", "name": "Oliwkowy Mat", "hex": "#556b2f", "available": false }
+    ],
+    "printDifficultyFactor": 1
+  },
+  "petg": {
+    "name": "PETG",
+    "density": 1.27,
+    "pricePerKg": 95,
+    "machineHourRate": 14,
+    "description": "Wytrzymały mechanicznie, odporny na wilgoć i lekkie chemikalia, idealny do części użytkowych.",
+    "colors": [
+      { "id": "black", "name": "Czarny", "hex": "#181818", "available": true },
+      { "id": "white", "name": "Biały", "hex": "#f0f0f0", "available": true },
+      { "id": "orange", "name": "Pomarańczowy", "hex": "#ef6c00", "available": true },
+      { "id": "transparent", "name": "Półprzezroczysty", "hex": "#dce4e8", "available": true },
+      { "id": "navy", "name": "Granatowy", "hex": "#1a237e", "available": false }
+    ],
+    "printDifficultyFactor": 1
+  },
+  "asa": {
+    "name": "ASA",
+    "density": 1.07,
+    "pricePerKg": 135,
+    "machineHourRate": 18,
+    "description": "Odporny na promieniowanie UV, warunki atmosferyczne i podwyższoną temperaturę. Polecany do zastosowań zewnętrznych i motoryzacyjnych.",
+    "colors": [
+      { "id": "black", "name": "Czarny", "hex": "#1c1c1c", "available": true },
+      { "id": "anthracite", "name": "Antracyt", "hex": "#3d4247", "available": true },
+      { "id": "white", "name": "Biały", "hex": "#ececec", "available": true },
+      { "id": "yellow", "name": "Żółty Ostrzegawczy", "hex": "#f9a825", "available": false }
+    ],
+    "printDifficultyFactor": 1.25
+  },
+  "tpu": {
+    "name": "TPU 95A",
+    "density": 1.21,
+    "pricePerKg": 150,
+    "machineHourRate": 20,
+    "description": "Elastyczny, odporny na ścieranie i uderzenia materiał gumopodobny (uszczelki, odbojniki, etui).",
+    "colors": [
+      { "id": "black", "name": "Czarny", "hex": "#202020", "available": true },
+      { "id": "red", "name": "Czerwony", "hex": "#b71c1c", "available": true },
+      { "id": "blue", "name": "Niebieski", "hex": "#0277bd", "available": true },
+      { "id": "white", "name": "Biały", "hex": "#f2f2f2", "available": false }
+    ],
+    "printDifficultyFactor": 1.25
+  },
+  "petg-cf": {
+    "name": "PETG-CF",
+    "density": 1.29,
+    "pricePerKg": 190,
+    "machineHourRate": 22,
+    "description": "Kompozyt z domieszką włókna węglowego – wysoka sztywność, matowe wykończenie i podwyższona stabilność wymiarowa.",
+    "colors": [
+      { "id": "carbon-black", "name": "Czarny Karbon Mat", "hex": "#26282a", "available": true },
+      { "id": "graphite", "name": "Grafitowy Mat", "hex": "#4a4e52", "available": true }
+    ],
+    "printDifficultyFactor": 1
+  }
+}

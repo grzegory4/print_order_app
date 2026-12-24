@@ -1,0 +1,128 @@
+{
+  "currency": "PLN",
+  "vatRate": 0.23,
+  "priceIncludesVat": true,
+  "hardwareLimits": {
+    "printerModel": "Elegoo Neptune 4 Pro",
+    "technology": "FDM",
+    "firmware": "Klipper",
+    "hasEnclosure": false,
+    "buildVolumeMm": {
+      "x": 225,
+      "y": 225,
+      "z": 265
+    },
+    "safeMarginMm": 5,
+    "nozzleDiameterMm": 0.4,
+    "filamentDiameterMm": 1.75,
+    "minWallThicknessMm": 0.8,
+    "maxNozzleTempC": 300,
+    "maxBedTempC": 110,
+    "recommendedPrintSpeedMmS": 250,
+    "maxPrintSpeedMmS": 500,
+    "maxFileSizeMb": 50,
+    "supportedFileExtensions": [".stl", ".obj"],
+    "maxQuantityPerOrder": 100
+  },
+  "hourlyRates": {
+    "defaultMachineHourRate": 12,
+    "operatorHourRate": 60,
+    "cadDesignHourRate": 120,
+    "reverseEngineeringHourRate": 140,
+    "electricityCostPerHour": 0.55
+  },
+  "fees": {
+    "setupFee": 15,
+    "minOrderPrice": 25,
+    "supportRemovalFee": 10
+  },
+  "calculationEngine": {
+    "defaultWallThicknessMm": 1.2,
+    "perimeterCount": 3,
+    "topBottomLayers": 4,
+    "fallbackShellVolumeRatio": 0.25,
+    "wasteFactor": 1.08,
+    "baseExtrusionRateCm3PerHour": 15.0,
+    "warmupAndCalibrationHours": 0.15,
+    "supportMaterialFactor": 1.15,
+    "supportTimeFactor": 1.2,
+    "layerHeights": [
+      {
+        "id": "fine",
+        "valueMm": 0.12,
+        "label": "0.12 mm (Wysoka jakość)",
+        "description": "Bardzo gładka powierzchnia i drobne detale, dłuższy czas druku.",
+        "timeMultiplier": 1.65
+      },
+      {
+        "id": "standard",
+        "valueMm": 0.2,
+        "label": "0.20 mm (Standard)",
+        "description": "Optymalny balans między jakością powierzchni, wytrzymałością a ceną.",
+        "timeMultiplier": 1.0
+      },
+      {
+        "id": "draft",
+        "valueMm": 0.28,
+        "label": "0.28 mm (Szybki / Techniczny)",
+        "description": "Najszybszy wydruk dla dużych prototypów i elementów technicznych.",
+        "timeMultiplier": 0.72
+      }
+    ],
+    "infillOptions": [
+      {
+        "id": "standard",
+        "percent": 15,
+        "factor": 0.15,
+        "label": "15% (Standardowe)",
+        "description": "Do modeli pokazowych, obudów i lekko obciążonych elementów."
+      },
+      {
+        "id": "strong",
+        "percent": 40,
+        "factor": 0.4,
+        "label": "40% (Wzmocnione)",
+        "description": "Zwiększona sztywność i odporność dla części użytkowych i uchwytów."
+      },
+      {
+        "id": "solid",
+        "percent": 100,
+        "factor": 1.0,
+        "label": "100% (Pełne)",
+        "description": "Maksymalna wytrzymałość mechaniczna dla silnie obciążonych detali."
+      }
+    ],
+    "quantityDiscounts": [
+      { "minQty": 1, "maxQty": 4, "discountPercent": 0 },
+      { "minQty": 5, "maxQty": 9, "discountPercent": 5 },
+      { "minQty": 10, "maxQty": 24, "discountPercent": 10 },
+      { "minQty": 25, "maxQty": null, "discountPercent": 15 }
+    ]
+  },
+  "cadDesignTiers": [
+    {
+      "id": "level1",
+      "level": 1,
+      "label": "Poziom 1: Prosta bryła",
+      "description": "Podstawowy detal z wymiarów lub odręcznego szkicu (np. dystans, zaślepka, prosty uchwyt).",
+      "estimatedHours": { "min": 0.5, "max": 1.5 },
+      "priceRangePln": { "min": 60, "max": 180 }
+    },
+    {
+      "id": "level2",
+      "level": 2,
+      "label": "Poziom 2: Element montażowy z otworami",
+      "description": "Część wymagająca pasowań, gwintów, otworów montażowych lub obudowa elektroniki.",
+      "estimatedHours": { "min": 1.5, "max": 3.5 },
+      "priceRangePln": { "min": 180, "max": 420 }
+    },
+    {
+      "id": "level3",
+      "level": 3,
+      "label": "Poziom 3: Złożony mechanizm / Inżynieria odwrotna",
+      "description": "Wieloelementowy zespół, przekładnia lub odtworzenie uszkodzonej części z fizycznego oryginału.",
+      "estimatedHours": { "min": 4.0, "max": 8.0 },
+      "priceRangePln": { "min": 500, "max": 1100 }
+    }
+  ]
+}
