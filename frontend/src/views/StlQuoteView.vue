@@ -14,6 +14,7 @@ import ModelDropzone, {
 } from '@/components/stl/ModelDropzone.vue'
 import PrintConfigurator from '@/components/stl/PrintConfigurator.vue'
 import QuoteSummaryCard from '@/components/stl/QuoteSummaryCard.vue'
+import StlOrderForm from '@/components/stl/StlOrderForm.vue'
 import StlViewer, { type ModelOrientationChangePayload } from '@/components/stl/StlViewer.vue'
 import { meshParserClient, type ParsedModelResult } from '@/services/meshParserClient'
 import { stlPricingService } from '@/services/stlPricingService'
@@ -85,7 +86,8 @@ const configPreviewSummary = computed(() => {
   return parts.join(' · ')
 })
 
-// 3D model parsing & viewer state (geometry kept in shallowRef so Three.js internals are not proxied)
+// 3D model parsing & viewer state (geometry & File kept in shallowRef so internals are not proxied)
+const activeFile = shallowRef<File | null>(null)
 const activeGeometry = shallowRef<BufferGeometry | null>(null)
 const activeSourceFormat = ref<SupportedModelFormat>('stl')
 const rawAnalysis = ref<StlAnalysisResult | null>(null)
@@ -177,6 +179,7 @@ function disposeActiveGeometry(): void {
 function clearModel(): void {
   loadRequestToken += 1
   disposeActiveGeometry()
+  activeFile.value = null
   rawAnalysis.value = null
   orientedDimensions.value = null
   isModelRotated.value = false
@@ -198,6 +201,7 @@ async function handleFileSelected(file: File): Promise<void> {
     }
 
     disposeActiveGeometry()
+    activeFile.value = result.file
     activeSourceFormat.value = result.sourceFormat
     rawAnalysis.value = result.analysis
     parseDurationMs.value = result.parseDurationMs
@@ -433,12 +437,13 @@ onBeforeUnmount(() => {
             :config-preview-summary="configPreviewSummary"
           />
 
-          <div class="surface-card">
-            <h2 class="card-heading">Finalizacja zamówienia</h2>
-            <div class="skeleton-zone sidebar-placeholder">
-              <p>Formularz wysyłki: e-mail klienta, uwagi, zgoda RODO, weryfikacja Turnstile.</p>
-            </div>
-          </div>
+          <StlOrderForm
+            :model-file="activeFile"
+            :quote="liveQuote"
+            :quote-options="quoteOptions"
+            :is-model-rotated="isModelRotated"
+            @reset-flow="clearModel"
+          />
         </aside>
       </div>
     </div>
@@ -659,10 +664,6 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-md);
   background-color: var(--color-surface-subtle);
   color: var(--color-text-muted);
-}
-
-.sidebar-placeholder p:last-child {
-  margin-bottom: 0;
 }
 
 @media (max-width: 960px) {
