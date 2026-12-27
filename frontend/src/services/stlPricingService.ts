@@ -1,6 +1,7 @@
-import { Vector3 } from 'three'
-import type { BufferGeometry } from 'three'
+import { BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three'
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 import materialsJson from '@root/materials.json'
 import pricingJson from '@/config/pricing.json'
@@ -62,7 +63,8 @@ function getLowercaseExtension(fileName: string): string {
 export class StlPricingService {
   private readonly pricing: PricingConfig
   private readonly materials: MaterialsCatalog
-  private readonly loader: STLLoader
+  private readonly stlLoader: STLLoader
+  private readonly objLoader: OBJLoader
 
   constructor(
     pricing: PricingConfig = pricingJson as PricingConfig,
@@ -70,7 +72,8 @@ export class StlPricingService {
   ) {
     this.pricing = pricing
     this.materials = materials
-    this.loader = new STLLoader()
+    this.stlLoader = new STLLoader()
+    this.objLoader = new OBJLoader()
   }
 
   getPricingConfig(): PricingConfig {
@@ -115,6 +118,32 @@ export class StlPricingService {
     }
   }
 
+  validateModelFile(file: File): void {
+    const extension = getLowercaseExtension(file.name)
+    const supported = this.pricing.hardwareLimits.supportedFileExtensions.map((ext) =>
+      ext.toLowerCase(),
+    )
+
+    if (!supported.includes(extension)) {
+      throw new StlPricingError(
+        'INVALID_EXTENSION',
+        `Nieobsługiwany format pliku "${file.name}". Obsługiwane formaty to: ${supported.join(', ')}.`,
+      )
+    }
+
+    if (file.size <= 0) {
+      throw new StlPricingError('EMPTY_FILE', `Plik "${file.name}" jest pusty.`)
+    }
+
+    const maxBytes = this.pricing.hardwareLimits.maxFileSizeMb * BYTES_PER_MB
+    if (file.size > maxBytes) {
+      throw new StlPricingError(
+        'FILE_TOO_LARGE',
+        `Plik "${file.name}" przekracza maksymalny rozmiar ${this.pricing.hardwareLimits.maxFileSizeMb} MB.`,
+      )
+    }
+  }
+
   validateStlFile(file: File): void {
     const extension = getLowercaseExtension(file.name)
     if (extension !== '.stl') {
@@ -151,13 +180,176 @@ export class StlPricingService {
     }
 
     try {
-      return this.loader.parse(buffer)
+      return this.stlLoader.parse(buffer)
     } catch (error) {
       const details = error instanceof Error ? error.message : 'Nieznany błąd parsera'
       throw new StlPricingError(
         'INVALID_GEOMETRY',
         `Nie udało się odczytać geometrii z pliku STL: ${details}`,
       )
+    }
+  }
+
+  parseObjBuffer(buffer: ArrayBuffer): BufferGeometry {
+    if (buffer.byteLength <= 0) {
+      throw new StlPricingError('EMPTY_FILE', 'Przekazany bufor OBJ jest pusty.')
+    }
+
+    const maxBytes = this.pricing.hardwareLimits.maxFileSizeMb * BYTES_PER_MB
+    if (buffer.byteLength > maxBytes) {
+      throw new StlPricingError(
+        'FILE_TOO_LARGE',
+        `Rozmiar pliku przekracza limit ${this.pricing.hardwareLimits.maxFileSizeMb} MB.`,
+      )
+    }
+
+    try {
+      const text = new TextDecoder('utf-8').decode(buffer)
+      const group = this.objLoader.parse(text)
+      group.updateMatrixWorld(true)
+
+      const parts: BufferGeometry[] = []
+
+      group.traverse((child) => {
+        if (!(child instanceof Mesh) || !child.geometry) return
+
+        const rawGeometry = child.geometry as BufferGeometry
+        const nonIndexed = rawGeometry.index ? rawGeometry.toNonIndexed() : rawGeometry.clone()
+        nonIndexed.applyMatrix4(child.matrixWorld)
+
+        const positionAttr = nonIndexed.getAttribute('position')
+        if (!positionAttr || positionAttr.count < 3) {
+          nonIndexed.dispose()
+          return
+        }
+
+        // Keep only position data before merging so meshes with differing UV/normal attributes merge cleanly.
+        const cleanPart = new BufferGeometry()
+        const posArray = new Float32Array(positionAttr.count * 3)
+        for (let i = 0; i < positionAttr.count; i++) {
+          posArray[i * 3] = positionAttr.getX(i)
+          posArray[i * 3 + 1] = positionAttr.getY(i)
+          posArray[i * 3 + 2] = positionAttr.getZ(i)
+        }
+        cleanPart.setAttribute('position', new BufferAttribute(posArray, 3))
+        nonIndexed.dispose()
+        parts.push(cleanPart)
+      })
+
+      if (parts.length === 0) {
+        throw new StlPricingError(
+          'INVALID_GEOMETRY',
+          'Plik OBJ nie zawiera żadnej poprawnej siatki trójkątów.',
+        )
+      }
+
+      const merged = parts.length === 1 ? parts[0]! : mergeGeometries(parts, false)
+
+      if (parts.length > 1) {
+        for (const part of parts) {
+          part.dispose()
+        }
+      }
+
+      if (!merged) {
+        throw new StlPricingError(
+          'INVALID_GEOMETRY',
+          'Nie udało się scalić geometrii zawartej w pliku OBJ.',
+        )
+      }
+
+      merged.computeVertexNormals()
+      return merged
+    } catch (error) {
+      if (error instanceof StlPricingError) {
+        throw error
+      }
+      const details = error instanceof Error ? error.message : 'Nieznany błąd parsera'
+      throw new StlPricingError(
+        'INVALID_GEOMETRY',
+        `Nie udało się odczytać geometrii z pliku OBJ: ${details}`,
+      )
+    }
+  }
+
+  parseModelBuffer(buffer: ArrayBuffer, fileName: string): BufferGeometry {
+    const extension = getLowercaseExtension(fileName)
+    if (extension === '.stl') {
+      return this.parseStlBuffer(buffer)
+    }
+    if (extension === '.obj') {
+      return this.parseObjBuffer(buffer)
+    }
+    throw new StlPricingError(
+      'INVALID_EXTENSION',
+      `Nieobsługiwany format pliku "${fileName}". Obsługiwane formaty to: ${this.pricing.hardwareLimits.supportedFileExtensions.join(', ')}.`,
+    )
+  }
+
+  evaluateBuildVolumeFit(dimensionsMm: Dimensions3D): {
+    fitsBuildVolume: boolean
+    fitsAfterZRotation: boolean
+    buildVolumeOverflowMm: Dimensions3D
+    warnings: QuoteWarning[]
+  } {
+    const { buildVolumeMm, safeMarginMm, minWallThicknessMm, printerModel } =
+      this.pricing.hardwareLimits
+
+    const fitsDirectly =
+      dimensionsMm.x <= buildVolumeMm.x &&
+      dimensionsMm.y <= buildVolumeMm.y &&
+      dimensionsMm.z <= buildVolumeMm.z
+
+    const fitsAfterZRotation =
+      dimensionsMm.y <= buildVolumeMm.x &&
+      dimensionsMm.x <= buildVolumeMm.y &&
+      dimensionsMm.z <= buildVolumeMm.z
+
+    const fitsBuildVolume = fitsDirectly || fitsAfterZRotation
+
+    const buildVolumeOverflowMm: Dimensions3D = {
+      x: roundTo(Math.max(0, dimensionsMm.x - buildVolumeMm.x), 2),
+      y: roundTo(Math.max(0, dimensionsMm.y - buildVolumeMm.y), 2),
+      z: roundTo(Math.max(0, dimensionsMm.z - buildVolumeMm.z), 2),
+    }
+
+    const warnings: QuoteWarning[] = []
+
+    if (!fitsBuildVolume) {
+      warnings.push({
+        code: 'BUILD_VOLUME_EXCEEDED',
+        severity: 'error',
+        message: `Model (${dimensionsMm.x} × ${dimensionsMm.y} × ${dimensionsMm.z} mm) przekracza pole robocze drukarki ${printerModel} (${buildVolumeMm.x} × ${buildVolumeMm.y} × ${buildVolumeMm.z} mm).`,
+      })
+    } else {
+      const usableX = buildVolumeMm.x - 2 * safeMarginMm
+      const usableY = buildVolumeMm.y - 2 * safeMarginMm
+      const fitsSafeDirect = dimensionsMm.x <= usableX && dimensionsMm.y <= usableY
+      const fitsSafeRotated = dimensionsMm.y <= usableX && dimensionsMm.x <= usableY
+
+      if (!fitsSafeDirect && !fitsSafeRotated) {
+        warnings.push({
+          code: 'TIGHT_BED_MARGIN',
+          severity: 'warning',
+          message: `Model znajduje się blisko krawędzi stołu roboczego (margines bezpieczeństwa: ${safeMarginMm} mm) – ograniczona przestrzeń na brim/skirt.`,
+        })
+      }
+    }
+
+    const smallestDimension = Math.min(dimensionsMm.x, dimensionsMm.y, dimensionsMm.z)
+    if (smallestDimension < minWallThicknessMm) {
+      warnings.push({
+        code: 'THIN_GEOMETRY',
+        severity: 'warning',
+        message: `Najmniejszy wymiar modelu (${smallestDimension} mm) jest poniżej zalecanej minimalnej grubości ścianki (${minWallThicknessMm} mm) dla dyszy ${this.pricing.hardwareLimits.nozzleDiameterMm} mm.`,
+      })
+    }
+
+    return {
+      fitsBuildVolume,
+      fitsAfterZRotation,
+      buildVolumeOverflowMm,
+      warnings,
     }
   }
 
@@ -234,58 +426,8 @@ export class StlPricingService {
       z: roundTo(size.z, 2),
     }
 
-    const { buildVolumeMm, safeMarginMm, minWallThicknessMm, printerModel } =
-      this.pricing.hardwareLimits
-
-    const fitsDirectly =
-      dimensionsMm.x <= buildVolumeMm.x &&
-      dimensionsMm.y <= buildVolumeMm.y &&
-      dimensionsMm.z <= buildVolumeMm.z
-
-    const fitsAfterZRotation =
-      dimensionsMm.y <= buildVolumeMm.x &&
-      dimensionsMm.x <= buildVolumeMm.y &&
-      dimensionsMm.z <= buildVolumeMm.z
-
-    const fitsBuildVolume = fitsDirectly || fitsAfterZRotation
-
-    const buildVolumeOverflowMm: Dimensions3D = {
-      x: roundTo(Math.max(0, dimensionsMm.x - buildVolumeMm.x), 2),
-      y: roundTo(Math.max(0, dimensionsMm.y - buildVolumeMm.y), 2),
-      z: roundTo(Math.max(0, dimensionsMm.z - buildVolumeMm.z), 2),
-    }
-
-    const warnings: QuoteWarning[] = []
-
-    if (!fitsBuildVolume) {
-      warnings.push({
-        code: 'BUILD_VOLUME_EXCEEDED',
-        severity: 'error',
-        message: `Model (${dimensionsMm.x} × ${dimensionsMm.y} × ${dimensionsMm.z} mm) przekracza pole robocze drukarki ${printerModel} (${buildVolumeMm.x} × ${buildVolumeMm.y} × ${buildVolumeMm.z} mm).`,
-      })
-    } else {
-      const usableX = buildVolumeMm.x - 2 * safeMarginMm
-      const usableY = buildVolumeMm.y - 2 * safeMarginMm
-      const fitsSafeDirect = dimensionsMm.x <= usableX && dimensionsMm.y <= usableY
-      const fitsSafeRotated = dimensionsMm.y <= usableX && dimensionsMm.x <= usableY
-
-      if (!fitsSafeDirect && !fitsSafeRotated) {
-        warnings.push({
-          code: 'TIGHT_BED_MARGIN',
-          severity: 'warning',
-          message: `Model znajduje się blisko krawędzi stołu roboczego (margines bezpieczeństwa: ${safeMarginMm} mm) – ograniczona przestrzeń na brim/skirt.`,
-        })
-      }
-    }
-
-    const smallestDimension = Math.min(dimensionsMm.x, dimensionsMm.y, dimensionsMm.z)
-    if (smallestDimension < minWallThicknessMm) {
-      warnings.push({
-        code: 'THIN_GEOMETRY',
-        severity: 'warning',
-        message: `Najmniejszy wymiar modelu (${smallestDimension} mm) jest poniżej zalecanej minimalnej grubości ścianki (${minWallThicknessMm} mm) dla dyszy ${this.pricing.hardwareLimits.nozzleDiameterMm} mm.`,
-      })
-    }
+    const { fitsBuildVolume, fitsAfterZRotation, buildVolumeOverflowMm, warnings } =
+      this.evaluateBuildVolumeFit(dimensionsMm)
 
     return {
       fileName: meta.fileName ?? 'model.stl',
@@ -301,6 +443,24 @@ export class StlPricingService {
       buildVolumeOverflowMm,
       warnings,
     }
+  }
+
+  analyzeModelBuffer(buffer: ArrayBuffer, fileName = 'model.stl'): StlAnalysisResult {
+    const geometry = this.parseModelBuffer(buffer, fileName)
+    try {
+      return this.analyzeBufferGeometry(geometry, {
+        fileName,
+        fileSizeBytes: buffer.byteLength,
+      })
+    } finally {
+      geometry.dispose()
+    }
+  }
+
+  async analyzeModelFile(file: File): Promise<StlAnalysisResult> {
+    this.validateModelFile(file)
+    const buffer = await file.arrayBuffer()
+    return this.analyzeModelBuffer(buffer, file.name)
   }
 
   analyzeStlBuffer(buffer: ArrayBuffer, fileName = 'model.stl'): StlAnalysisResult {
